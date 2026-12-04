@@ -1,19 +1,23 @@
 import React, { useState } from 'react';
-import { Sliders, Flame, Sparkles, RefreshCw, AlertTriangle, ArrowDown, ArrowUp } from 'lucide-react';
+import { Sliders } from 'lucide-react';
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGrid, Legend } from 'recharts';
 import { simulateScenario } from '../services/api';
+import ScenarioAssistant from './ScenarioAssistant';
 
-export default function ScenarioSandboxTab({ selectedDate }) {
+export default function ScenarioSandboxTab({ selectedDate, selectedCity }) {
   const [deltaTemp, setDeltaTemp] = useState(0.0);
   const [deltaPrecip, setDeltaPrecip] = useState(0.0);
   const [deltaFire, setDeltaFire] = useState(0.0);
   const [deltaEmissions, setDeltaEmissions] = useState(0.0);
   const [isLoading, setIsLoading] = useState(false);
+  const [simulationResult, setSimulationResult] = useState(null);
+  const [simulationError, setSimulationError] = useState('');
 
   // Computed metrics
-  const pm25Delta = (deltaTemp * 2.8) - (deltaPrecip * 0.12) + (deltaFire * 0.065) + (deltaEmissions * 0.35);
-  const aqiDelta = pm25Delta * 1.6;
-  const severeCellsAvoided = Math.round(-pm25Delta * 85);
+  const previewPm25Delta = (deltaTemp * 2.8) - (deltaPrecip * 0.12) + (deltaFire * 0.065) + (deltaEmissions * 0.35);
+  const pm25Delta = simulationResult?.summary_metrics?.mean_pm25_delta ?? previewPm25Delta;
+  const aqiDelta = simulationResult?.summary_metrics?.mean_aqi_delta ?? pm25Delta * 1.6;
+  const severeCellsAvoided = simulationResult?.summary_metrics?.net_severe_cells_avoided ?? Math.round(-pm25Delta * 85);
 
   const categoryData = [
     { category: 'Good', baseline: 120, perturbed: Math.max(10, Math.round(120 - pm25Delta * 3)) },
@@ -24,16 +28,20 @@ export default function ScenarioSandboxTab({ selectedDate }) {
     { category: 'Severe', baseline: 190, perturbed: Math.max(10, Math.round(190 + pm25Delta * 7)) },
   ];
 
-  const handleRunSim = async () => {
+  const handleRunSim = async (values = {}) => {
     setIsLoading(true);
-    await simulateScenario({
+    setSimulationError('');
+    const result = await simulateScenario({
       date: selectedDate,
-      delta_temp_c: deltaTemp,
-      delta_precip_pct: deltaPrecip,
-      delta_fire_pct: deltaFire,
-      delta_emissions_pct: deltaEmissions,
+      delta_temp_c: values.deltaTemp ?? deltaTemp,
+      delta_precip_pct: values.deltaPrecip ?? deltaPrecip,
+      delta_fire_pct: values.deltaFire ?? deltaFire,
+      delta_emissions_pct: values.deltaEmissions ?? deltaEmissions,
     });
+    if (result) setSimulationResult(result);
+    else setSimulationError('Simulation service is unavailable. Start the FastAPI backend, then try again.');
     setIsLoading(false);
+    return result;
   };
 
   return (
@@ -47,7 +55,7 @@ export default function ScenarioSandboxTab({ selectedDate }) {
               <span>COUNTERFACTUAL CONTROLS</span>
             </div>
             <button
-              onClick={() => { setDeltaTemp(0); setDeltaPrecip(0); setDeltaFire(0); setDeltaEmissions(0); }}
+              onClick={() => { setDeltaTemp(0); setDeltaPrecip(0); setDeltaFire(0); setDeltaEmissions(0); setSimulationResult(null); setSimulationError(''); }}
               className="text-xs font-mono text-[#527E75] hover:text-[#278E7B] font-bold"
             >
               Reset
@@ -62,7 +70,7 @@ export default function ScenarioSandboxTab({ selectedDate }) {
             </div>
             <input
               type="range" min="-2.0" max="5.0" step="0.5"
-              value={deltaTemp} onChange={(e) => setDeltaTemp(Number(e.target.value))}
+              value={deltaTemp} onChange={(e) => { setDeltaTemp(Number(e.target.value)); setSimulationResult(null); }}
               className="w-full accent-[#DEAC83] cursor-pointer h-1.5 bg-[#EAE4D8] rounded-lg"
             />
           </div>
@@ -75,7 +83,7 @@ export default function ScenarioSandboxTab({ selectedDate }) {
             </div>
             <input
               type="range" min="-50.0" max="50.0" step="5.0"
-              value={deltaPrecip} onChange={(e) => setDeltaPrecip(Number(e.target.value))}
+              value={deltaPrecip} onChange={(e) => { setDeltaPrecip(Number(e.target.value)); setSimulationResult(null); }}
               className="w-full accent-[#5CB7A8] cursor-pointer h-1.5 bg-[#EAE4D8] rounded-lg"
             />
           </div>
@@ -88,7 +96,7 @@ export default function ScenarioSandboxTab({ selectedDate }) {
             </div>
             <input
               type="range" min="-100.0" max="50.0" step="10.0"
-              value={deltaFire} onChange={(e) => setDeltaFire(Number(e.target.value))}
+              value={deltaFire} onChange={(e) => { setDeltaFire(Number(e.target.value)); setSimulationResult(null); }}
               className="w-full accent-[#E05A47] cursor-pointer h-1.5 bg-[#EAE4D8] rounded-lg"
             />
           </div>
@@ -101,7 +109,7 @@ export default function ScenarioSandboxTab({ selectedDate }) {
             </div>
             <input
               type="range" min="-50.0" max="50.0" step="5.0"
-              value={deltaEmissions} onChange={(e) => setDeltaEmissions(Number(e.target.value))}
+              value={deltaEmissions} onChange={(e) => { setDeltaEmissions(Number(e.target.value)); setSimulationResult(null); }}
               className="w-full accent-[#278E7B] cursor-pointer h-1.5 bg-[#EAE4D8] rounded-lg"
             />
           </div>
@@ -110,19 +118,19 @@ export default function ScenarioSandboxTab({ selectedDate }) {
           <div className="pt-2 border-t border-[#DDE7E4] space-y-2">
             <div className="text-xs font-mono text-[#527E75] font-bold">POLICY BENCHMARKS:</div>
             <button
-              onClick={() => { setDeltaTemp(2.0); setDeltaPrecip(-15.0); setDeltaFire(0); setDeltaEmissions(0); }}
+              onClick={() => { setDeltaTemp(2.0); setDeltaPrecip(-15.0); setDeltaFire(0); setDeltaEmissions(0); setSimulationResult(null); }}
               className="w-full text-left px-3 py-2 rounded-lg bg-[#FDF2D9] border border-[#E8C56A] text-[#916508] text-xs font-mono font-bold hover:bg-[#FDF2D9]/80 transition-colors shadow-xs"
             >
               🌡️ Climate Shock (+2°C, -15% Rain)
             </button>
             <button
-              onClick={() => { setDeltaTemp(0); setDeltaPrecip(0); setDeltaFire(-100); setDeltaEmissions(0); }}
+              onClick={() => { setDeltaTemp(0); setDeltaPrecip(0); setDeltaFire(-100); setDeltaEmissions(0); setSimulationResult(null); }}
               className="w-full text-left px-3 py-2 rounded-lg bg-[#F1D3B7]/40 border border-[#DEAC83] text-[#8C4F18] text-xs font-mono font-bold hover:bg-[#F1D3B7]/70 transition-colors shadow-xs"
             >
               🔥 Stubble Elimination (-100% Fires)
             </button>
             <button
-              onClick={() => { setDeltaTemp(0); setDeltaPrecip(0); setDeltaFire(-50); setDeltaEmissions(-30); }}
+              onClick={() => { setDeltaTemp(0); setDeltaPrecip(0); setDeltaFire(-50); setDeltaEmissions(-30); setSimulationResult(null); }}
               className="w-full text-left px-3 py-2 rounded-lg bg-[#9BCDC2]/30 border border-[#5CB7A8] text-[#1D6C5D] text-xs font-mono font-bold hover:bg-[#9BCDC2]/60 transition-colors shadow-xs"
             >
               ✅ Clean Air Act 2025 (-50% fires, -30% emissions)
@@ -162,8 +170,9 @@ export default function ScenarioSandboxTab({ selectedDate }) {
           {/* Baseline vs Scenario Distribution Bar Chart */}
           <div className="glass-panel rounded-xl p-5 border border-[#DDE7E4] bg-white shadow-sm">
             <h4 className="font-orbitron font-bold text-sm text-[#133B34] mb-3">
-              Grid Cell AQI Category Distribution: Baseline vs Counterfactual Scenario
+              Illustrative Grid Cell AQI Category Distribution: Baseline vs Scenario
             </h4>
+            <p className="mb-3 text-xs text-[#718A84]">Category counts are a frontend preview; the simulation API returns aggregate metrics.</p>
             <div className="h-[280px] w-full">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={categoryData} margin={{ top: 10, right: 30, left: 0, bottom: 5 }}>
@@ -189,6 +198,14 @@ export default function ScenarioSandboxTab({ selectedDate }) {
           </div>
         </div>
       </div>
+      <ScenarioAssistant
+        values={{ deltaTemp, deltaPrecip, deltaFire, deltaEmissions }}
+        onApply={(next) => { setDeltaTemp(next.deltaTemp); setDeltaPrecip(next.deltaPrecip); setDeltaFire(next.deltaFire); setDeltaEmissions(next.deltaEmissions); setSimulationResult(null); }}
+        onRun={handleRunSim}
+        isLoading={isLoading}
+        error={simulationError}
+        selectedCity={selectedCity}
+      />
     </div>
   );
 }

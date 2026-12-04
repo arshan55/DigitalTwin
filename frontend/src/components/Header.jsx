@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react';
-import { Activity, Calendar, MapPin, Radio, Satellite, ShieldCheck, Flame, Sliders } from 'lucide-react';
+import { Activity, Calendar, MapPin, Radio, Satellite, ShieldCheck, Flame, Sliders, CloudRain } from 'lucide-react';
 import { INDIA_CITIES } from '../data/cities';
 
 export default function Header({
@@ -94,6 +94,7 @@ export default function Header({
             { id: 'map', label: '3D Viewport', icon: Radio },
             { id: 'forecast', label: 'AI Forecaster', icon: Activity },
             { id: 'risk', label: 'Risk Atlas', icon: ShieldCheck },
+            { id: 'monsoon', label: 'Monsoon', icon: CloudRain },
             { id: 'scenario', label: 'What-If Sandbox', icon: Flame },
             { id: 'explain', label: 'Model Diagnostics', icon: Satellite },
           ].map((tab) => {

@@ -4,6 +4,7 @@ import MetricCards from './components/MetricCards';
 import MapView from './components/MapView';
 import ForecastTab from './components/ForecastTab';
 import RiskAtlasTab from './components/RiskAtlasTab';
+import MonsoonTab from './components/MonsoonTab';
 import ScenarioSandboxTab from './components/ScenarioSandboxTab';
 import ExplainabilityTab from './components/ExplainabilityTab';
 import { INDIA_CITIES } from './data/cities';
@@ -12,7 +13,7 @@ import { checkHealth, getAQI } from './services/api';
 export default function App() {
   const [selectedCity, setSelectedCity] = useState(INDIA_CITIES[0]); // Delhi-NCR
   const [selectedDate, setSelectedDate] = useState('2023-06-10'); // Dust Storm (Jun 10) default preset
-  const [activeTab, setActiveTab] = useState('map'); // 'map' | 'forecast' | 'risk' | 'scenario' | 'explain'
+  const [activeTab, setActiveTab] = useState('map'); // 'map' | 'forecast' | 'risk' | 'monsoon' | 'scenario' | 'explain'
   const [systemHealth, setSystemHealth] = useState(null);
   const [aqiData, setAqiData] = useState(null);
 
@@ -78,8 +79,12 @@ export default function App() {
             <RiskAtlasTab selectedDate={selectedDate} />
           )}
 
+          {activeTab === 'monsoon' && (
+            <MonsoonTab selectedCity={selectedCity} selectedDate={selectedDate} />
+          )}
+
           {activeTab === 'scenario' && (
-            <ScenarioSandboxTab selectedDate={selectedDate} />
+            <ScenarioSandboxTab selectedDate={selectedDate} selectedCity={selectedCity} />
           )}
 
           {activeTab === 'explain' && (
